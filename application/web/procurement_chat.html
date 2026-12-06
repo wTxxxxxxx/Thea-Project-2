@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procurement Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#162924;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:clamp(16px,5vw,58px)}
+h1{font-size:clamp(36px,6vw,62px);line-height:1.1;margin:10px 0}
+h2{font-size:21px;margin:0 0 12px}
+p{margin:0 0 12px}a{color:#135447}nav{display:flex;flex-wrap:wrap;gap:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-top:20px;align-items:start}
+.panel{background:white;border:1px solid #d4ded5;border-radius:14px;padding:18px;min-width:0}
+#chat{min-height:230px;max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:9px}
+.bubble{background:#e6efe7;border-radius:10px;padding:10px 12px;max-width:96%;overflow-wrap:anywhere}
+.bubble p{margin:3px 0;white-space:pre-wrap}.buyer{align-self:end;background:#f0f1ed}
+label{display:block;margin-top:12px}textarea,button{font:inherit;color:inherit;padding:9px 11px;border:1px solid #d4ded5;border-radius:8px}
+textarea{width:100%;display:block;margin:5px 0 8px}
+button{background:white;cursor:pointer}button.primary{background:#135447;color:white;border-color:#135447}
+small{color:#52665e}pre{white-space:pre-wrap;overflow-wrap:anywhere}details{margin-top:12px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/history">Order history</a><a href="/benchmark">Benchmark cases</a></nav>
+<h1>Procurement Studio</h1>
+<p>Forecast orders, compare supplier quotes, and preview changes to your purchase plan.</p>
+<small id="mode"></small>
+<div class="grid">
+<section class="panel">
+<h2>Chat</h2>
+<div id="chat" role="log" aria-live="polite"></div>
+<form id="form">
+<label for="message">Your request</label>
+<textarea id="message" rows="3" maxlength="2000" required placeholder="Forecast Staples Recycled Copy Paper (KAR) for the first quarter of 2026."></textarea>
+<button class="primary" id="send">Send</button>
+<button type="button" id="reset">New chat</button>
+</form>
+<p id="status" role="status"></p>
+</section>
+<aside class="panel">
+<h2>Behind the scenes</h2>
+<p id="action">Waiting for a request</p>
+<pre id="state"></pre>
+<details><summary>Example requests</summary>
+<p>Forecast Staples Recycled Copy Paper (KAR) for the first quarter of 2026.</p>
+<p>Find alternatives if average unit cost rises by 4%.</p>
+<p>Which costs less at $80 per unit or a subscription of $200 that includes 3 units?</p>
+<p>Confirm a 40% demand reduction and compare again.</p>
+</details>
+</aside>
+</div>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+let session;
+async function request(path, data) {
+  const response = await fetch(path, data ? {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+  } : undefined);
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+function show(role, text, source) {
+  const box = document.createElement('div');
+  box.className = 'bubble ' + role;
+  const tag = document.createElement('strong');
+  tag.textContent = role === 'buyer' ? 'You' : 'Assistant';
+  const content = document.createElement('p');
+  content.textContent = text;
+  box.append(tag, content);
+  if (source) {
+    const link = document.createElement('a');
+    link.href = source;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Search for alternatives ↗';
+    box.append(link);
+  }
+  byId('chat').append(box);
+  byId('chat').scrollTop = byId('chat').scrollHeight;
+}
+byId('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const text = byId('message').value.trim();
+  if (!text || byId('send').disabled) return;
+  byId('send').disabled = byId('reset').disabled = true;
+  byId('status').textContent = 'Checking your request…';
+  try {
+    if (!session) session = (await request('/start',{variant:'chat'})).session_id;
+    const result = await request('/turn',{session_id:session,message:text});
+    show('buyer', text);
+    show('assistant', result.reply, result.search_url);
+    byId('action').textContent = 'Action: ' + ({history:'Order history',forecast:'Order forecast',source:'Cost alert and sourcing',
+      preview:'Preview',commit:'Confirmed change',quote:'Quote comparison',demand:'Demand change',clarify:'Clarification',
+      supplier_price:'Supplier price details',price_preview:'Supplier price preview'}[result.action] || result.action);
+    byId('state').textContent = JSON.stringify({confirmed:result.confirmed,...(result.forecast ?
+      {forecast:result.forecast} : {}),...(result.triggered !== undefined ? {costAlert:result.triggered} : {}),
+      ...(result.missing ? {missingDetails:result.missing} : {}),...(result.scenario ? {priceScenario:result.scenario} : {})},null,2);
+    byId('message').value = '';
+    byId('status').textContent = '';
+  } catch (error) {
+    byId('status').textContent = error.message;
+  } finally {
+    byId('send').disabled = byId('reset').disabled = false;
+    byId('message').focus();
+  }
+});
+byId('reset').addEventListener('click', () => {
+  session = null;
+  for (const id of ['chat','state','status','message']) {
+    if (id === 'message') byId(id).value = '';
+    else byId(id).replaceChildren();
+  }
+  byId('action').textContent = 'Waiting for a request';
+  byId('message').focus();
+});
+request('/config').then(config => {
+  byId('mode').textContent = config.live ? 'Model-assisted routing' : 'Offline demo · Try the example requests';
+}).catch(error => {byId('mode').textContent = error.message;});
+</script>
+</body>
+</html>
