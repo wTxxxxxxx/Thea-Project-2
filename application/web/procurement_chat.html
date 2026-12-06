@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procurement Studio</title>
+<link rel="stylesheet" href="/assets/studio.css">
+</head>
+<body>
+<header class="topbar">
+  <strong class="course">15.071 · Project 2</strong>
+  <nav aria-label="Studio views">
+    <a href="#chat" aria-current="page">Assistant</a>
+    <a href="#history">Order history</a>
+    <a href="#benchmark">Benchmark</a>
+  </nav>
+</header>
+<main>
+  <h1>Procurement Studio</h1>
+  <section id="chat-view" class="view" aria-labelledby="chat-heading">
+    <h2 id="chat-heading">Procurement assistant</h2>
+    <p class="lead">Check supplier listings, forecast order quantities, or preview changes to a purchase plan.</p>
+    <small id="chat-mode" class="mode" role="status"></small>
+<div class="grid">
+<section class="panel">
+<h3>Chat</h3>
+<div id="chat-chat" role="log" aria-live="polite"></div>
+<form id="chat-form">
+<label for="chat-message">Your request</label>
+<textarea id="chat-message" rows="3" maxlength="2000" required placeholder="Forecast Staples Recycled Copy Paper (KAR) for the Library for the first quarter of 2026."></textarea>
+<button class="primary" id="chat-send">Send</button>
+<button type="button" id="chat-reset">New chat</button>
+<button type="button" id="chat-market-example">Try a market lookup</button>
+</form>
+<p id="chat-status" role="status"></p>
+</section>
+<aside class="panel">
+<h3>Decision details</h3>
+<p id="chat-action">Waiting for a request</p>
+<pre id="chat-state"></pre>
+<details><summary>Example requests</summary>
+<p>Try these in order.</p>
+<p>Forecast Staples Recycled Copy Paper (KAR) for the Library for the first quarter of 2026.</p>
+
+<p>Which costs less at $80 per unit or a subscription of $200 that includes 3 units?</p>
+<p>What if demand is reduced by 40%? Compare again.</p>
+<p>Yes, confirm that.</p>
+<p><strong>Market lookup</strong></p>
+<p>Compare supplier prices and customer reviews for 30% recycled US letter copy paper, 5,000 sheets.</p>
+<p>Follow up with “What if I buy 10 boxes?”, “What if I need 3 more?”, or “I need delivery.”</p>
+</details>
+</aside>
+</div>
+  </section>
+  <section id="history-view" class="view" aria-labelledby="history-heading" hidden>
+    <h2 id="history-heading">Order history</h2>
+    <p class="lead">Explore San Diego purchase orders from 2023–2025, grouped by department and commodity.</p>
+<p id="history-status" role="status">Reading purchase-order lines…</p>
+<div id="history-explorer" hidden>
+<section class="panel">
+<h2>Annual purchase-order value</h2>
+<div class="controls">
+<label>Department<select id="history-department"><option value="">All city departments</option></select></label>
+<label>Reduction to test (%)<input id="history-reduction" type="number" min="0" max="100" step="0.1" value="10"></label>
+</div>
+<div class="years" id="history-years" aria-label="Select baseline year" style="margin-top:14px"></div>
+<p id="history-target-result" role="status"></p>
+<p class="muted">The target is a what-if calculation based on recorded orders. Orders can include goods and services.</p>
+</section>
+<section class="panel">
+<h2 id="history-category-title">Commodity breakdown</h2>
+<label>Find a commodity by name or code<input id="history-search" type="search" placeholder="e.g. paper, toner, furniture"></label>
+<div class="table-wrap">
+<table><thead><tr><th scope="col">Code</th><th scope="col">Commodity</th><th scope="col" class="number">Order value</th><th scope="col" class="number">Lines</th></tr></thead><tbody id="history-categories"></tbody></table>
+</div>
+<div class="controls" style="margin-top:12px"><button id="history-previous">Previous</button><button id="history-next">Next</button><small id="history-results"></small></div>
+</section>
+<section class="panel">
+<details><summary>Source and how the baseline was calculated</summary><p id="history-audit" style="margin-top:10px"></p>
+<p>Order value uses the source’s Effective Price. The same order line is counted once. If departments share it, its value is included citywide and listed under Multiple departments. Conflicting versions of a line are excluded. Each commodity is grouped by its published code and displayed under its most common label.</p>
+<a href="https://data.sandiego.gov/datasets/purchase-order-vendors/">City of San Diego purchase orders</a></details>
+</section>
+</div>
+<section class="panel" aria-labelledby="history-forecast-title">
+<h2 id="history-forecast-title">Forecast office-supply orders</h2>
+<p class="muted">Estimate order quantities from purchase records. Inventory and actual use are unavailable.</p>
+<button id="history-load-forecast">Load forecasts</button>
+<div id="history-forecast-controls" hidden>
+  <div class="controls">
+    <label>Item and department<select id="history-forecast-item"></select></label>
+    <label>Forecast window<select id="history-forecast-window"><option value="0">January 2026</option><option value="1">January–March 2026</option></select></label>
+  </div>
+</div>
+<p id="history-forecast-output" role="status" style="margin-top:12px"></p>
+<p class="muted" id="history-forecast-method" hidden>Historical planning example as of December 2025. We select the method on 2024 and test it on rolling 2025 windows. We match department, commodity code, item description and order unit. Months with no recorded orders count as zero. The forecast covers recurring items with orders in at least 12 months during 2023–2024.</p>
+<div id="history-sourcing-monitor" hidden>
+  <h3>Cost alert and alternative sourcing</h3>
+  <div class="controls">
+    <label>Alert when unit cost rises by (%)<input id="history-cost-trigger" type="number" min="0" step="any" value="4"></label>
+    <label>Or when unit cost reaches ($)<input id="history-cost-cap" type="number" min="0.01" step="0.01" placeholder="Optional"></label>
+  </div>
+  <p id="history-cost-alert" role="status" style="margin-top:12px"></p>
+  <div id="history-sourcing-options" hidden>
+    <label>Required public product specifications<input id="history-search-specs" maxlength="150" placeholder="Product type, size, compatibility, pack size"></label>
+    <div class="controls" style="margin-top:10px">
+      <a id="history-public-search" target="_blank" rel="noopener noreferrer" hidden>Search the public web for alternatives ↗</a>
+    </div>
+    <p class="muted">Confirm the specs, then compare delivered cost for the same pack size and quality. Historical product descriptions may omit details.</p>
+    <p id="history-paper-candidates" hidden>Examples for the illustrated paper specification:
+      <a href="https://www.officedepot.com/a/products/409940650/Office-Depot-Brand-EnviroCopy-30-Paper/" target="_blank" rel="noopener noreferrer">Office Depot EnviroCopy</a> and
+      <a href="https://order.sandiaofficesupply.com/Product/CAS/054901/1011665660" target="_blank" rel="noopener noreferrer">Boise ASPEN 30</a>.
+      Confirm delivered price, availability and purchasing eligibility.</p>
+  </div>
+</div>
+</section>
+<section class="panel" aria-labelledby="history-trial-title">
+<h2 id="history-trial-title">Try a procurement conversation</h2>
+<p class="muted">Real toner orders from City Treasurer. Illustrative supplier quotes. Guided offline example.</p>
+<div class="controls">
+<button id="history-trial-why">Why did order value fall?</button>
+<button id="history-trial-preview" disabled>What if we subscribed?</button>
+<button id="history-trial-commit" disabled>Confirm 20% lower demand</button>
+</div>
+<div id="history-trial-result" role="log" aria-live="polite" style="margin-top:12px"></div>
+<details id="history-trial-source" hidden><summary>View source purchase-order lines</summary><p id="history-trial-lines"></p></details>
+</section>
+  </section>
+  <section id="benchmark-view" class="view" aria-labelledby="benchmark-heading" hidden>
+    <h2 id="benchmark-heading">Benchmark cases</h2>
+    <p class="lead">Replay a stapler scenario to check how the assistant handles incomplete or conflicting requirements.</p>
+<div class="toolbar">
+<label>Agent<select id="benchmark-variant"><option value="rule">Rule-based demo · offline</option><option value="history">Live model · conversation only</option><option value="ledger">Live model · conversation + ledger</option></select></label>
+<button id="benchmark-reset">New chat</button>
+<label>Benchmark case<select id="benchmark-scenario"></select></label>
+<button id="benchmark-replay" class="primary">Run case</button>
+<button id="benchmark-compare">Compare live agents</button>
+</div>
+<div class="columns">
+<section class="panel stack" aria-labelledby="benchmark-chat-title">
+<h3 id="benchmark-chat-title">Purchase conversation</h3>
+<div id="benchmark-chat" role="log" aria-live="polite"></div>
+<form class="composer" id="benchmark-composer"><input id="benchmark-message" aria-label="Message" placeholder="I need one stapler for our office." maxlength="2000" required><button class="primary">Send</button></form>
+<p id="benchmark-status" class="muted" role="status"></p>
+<details><summary>Illustrative product catalog</summary><div id="benchmark-catalog"></div></details>
+</section>
+<aside class="panel stack" aria-labelledby="benchmark-trace-title">
+<h3 id="benchmark-trace-title">Decision trace</h3>
+<div class="state-grid">
+<section class="state"><h3>Confirmed requirements <span id="benchmark-version"></span></h3><p id="benchmark-committed">Awaiting requirements</p><small id="benchmark-current-pick"></small></section>
+<section class="state preview"><h3>What-if preview</h3><p id="benchmark-preview">No active preview</p><small id="benchmark-preview-pick"></small></section>
+</div>
+<div id="benchmark-result" class="muted">Catalog check appears once requirements are complete.</div>
+<div id="benchmark-runs" class="actions" hidden></div>
+<div id="benchmark-score" class="muted" hidden></div>
+<div id="benchmark-trace" class="muted"></div>
+<div class="actions"><button id="benchmark-download" disabled>Download trace</button></div>
+</aside>
+</div>
+  </section>
+</main>
+<script type="module" src="/assets/navigation.js"></script>
+<script type="module" src="/assets/chat.js"></script>
+<script type="module" src="/assets/history.js"></script>
+<script type="module" src="/assets/benchmark.js"></script>
+</body>
+</html>
