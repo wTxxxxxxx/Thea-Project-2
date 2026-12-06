@@ -1,7 +1,5 @@
 # Procurement Studio
 
-MIT 15.071 · Project 2
-
 A local procurement assistant for analysts and engineers supporting a public purchasing team. It uses San Diego purchase orders to forecast order quantities, compare supplier quotes, and revise a purchasing plan after the buyer confirms a change.
 
 ## Application code
